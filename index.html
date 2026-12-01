@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Dream Loft & Christmas Simulator</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-card">
+      <div class="loader-icon">🎄</div>
+      <h1>Preparing Your Dream Loft</h1>
+      <p>Warming the fireplace, planting white flowers & stringing serial lights...</p>
+      <div class="loader-bar"><div class="loader-fill" id="loader-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Minimal Cozy HUD -->
+  <header id="top-hud" class="hud-element">
+    <div class="hud-left">
+      <div class="brand-badge">✨ My Dream Loft</div>
+      <div class="room-pill" id="current-room-label">Front Yard</div>
+    </div>
+
+    <div class="hud-center mode-switcher">
+      <button class="mode-btn active" data-mode="explore" title="Walk around inside & yard">🚶 Explore</button>
+      <button class="mode-btn" data-mode="decorate" title="Orbit camera & place/customize items">🪄 Decorate</button>
+      <button class="mode-btn" data-mode="mall" title="Visit the 3D Christmas & Home Decor Mall">🛍️ 3D Mall</button>
+      <button class="mode-btn" data-mode="tour" title="Relaxing automated camera glide">🎬 Tour</button>
+    </div>
+
+    <div class="hud-right">
+      <div class="budget-pill" title="Your decorating budget">
+        <span>💰</span>
+        <span id="budget-display">$15,000</span>
+        <button id="unlimited-toggle" class="mini-pill-btn" title="Toggle Unlimited Sandbox Budget">∞ Off</button>
+      </div>
+      <button id="tasks-btn" class="icon-btn" title="Cozy Tasks to Earn Extra Budget">🎁 Tasks</button>
+      <button id="save-btn" class="icon-btn" title="Save & Load Slots">💾 Save</button>
+      <button id="photo-mode-btn" class="icon-btn" title="Hide UI for Screen Recording / Photos (Press H)">👁️ Hide UI</button>
+    </div>
+  </header>
+
+  <!-- Quick Environment & Controls Floating Strip -->
+  <div id="env-strip" class="hud-element">
+    <div class="env-group">
+      <label>Time</label>
+      <select id="time-select">
+        <option value="morning">☀️ Morning</option>
+        <option value="golden" selected>🌇 Golden Hour</option>
+        <option value="dusk">🌆 Cozy Dusk</option>
+        <option value="night">🌙 Snowy Night</option>
+      </select>
+    </div>
+    <div class="env-group">
+      <label>Weather</label>
+      <select id="weather-select">
+        <option value="clear">✨ Clear</option>
+        <option value="snow" selected>❄️ Gentle Snow</option>
+        <option value="rain">🌧️ Soft Rain</option>
+      </select>
+    </div>
+    <div class="env-group">
+      <label>View</label>
+      <select id="exterior-select">
+        <option value="city" selected>🏘️ Vintage Street</option>
+        <option value="forest">🌲 Pine Forest</option>
+      </select>
+    </div>
+    <button id="noclip-btn" class="strip-toggle" title="Walk through walls/floors freely">🕊️ Fly: Off</button>
+    <button id="kitchen-wall-btn" class="strip-toggle" title="Toggle Kitchen Partition Wall">🧱 Kitchen Wall: Open</button>
+    <button id="audio-btn" class="strip-toggle" title="Cozy Fireplace & Winter Music">🎵 Audio: Off</button>
+  </div>
+
+  <!-- Selected Object Transform Gizmo Bar (Appears when an item is clicked in Decorate mode) -->
+  <div id="object-inspector" class="hud-element hidden">
+    <div class="inspector-header">
+      <strong id="selected-item-name">Item Name</strong>
+      <button id="deselect-btn" class="close-small">✕</button>
+    </div>
+    <div class="inspector-controls">
+      <div class="control-row">
+        <span>Rotate</span>
+        <input type="range" id="obj-rot-slider" min="0" max="360" value="0" />
+      </div>
+      <div class="control-row">
+        <span>Size</span>
+        <input type="range" id="obj-scale-slider" min="0.5" max="2.0" step="0.05" value="1.0" />
+      </div>
+      <div class="control-row">
+        <span>Height</span>
+        <input type="range" id="obj-elev-slider" min="-0.5" max="3.0" step="0.05" value="0" />
+      </div>
+      <div class="control-row">
+        <span>Tilt / Lean</span>
+        <input type="range" id="obj-tilt-slider" min="-35" max="35" step="1" value="0" />
+      </div>
+    </div>
+    <div class="inspector-actions">
+      <button id="obj-interact-btn" class="action-chip">✨ Toggle Light / Action</button>
+      <button id="obj-duplicate-btn" class="action-chip">📋 Duplicate</button>
+      <button id="obj-store-btn" class="action-chip">📦 Put in Inventory</button>
+      <button id="obj-refund-btn" class="action-chip danger">💸 Return (100%)</button>
+    </div>
+    <div class="inspector-hint">Drag item to move • Arrow keys to nudge • Click tree branches to hang ornaments!</div>
+  </div>
+
+  <!-- Collapsible Bottom Decorate Dock -->
+  <section id="bottom-dock" class="hud-element hidden">
+    <div class="dock-tabs">
+      <button class="dock-tab active" data-tab="catalog">🛒 Boutique Catalog</button>
+      <button class="dock-tab" data-tab="inventory">📦 Owned Inventory (<span id="inv-count">0</span>)</button>
+      <button class="dock-tab" data-tab="surfaces">🎨 Walls, Floors & Lights</button>
+      <button class="dock-tab" data-tab="christmas">🎄 Christmas & Yard</button>
+      <button id="collapse-dock-btn" class="dock-collapse" title="Minimize Dock">▼</button>
+    </div>
+
+    <!-- Tab 1: Boutique Catalog -->
+    <div class="dock-panel active" id="tab-catalog">
+      <div class="filter-bar">
+        <input type="text" id="catalog-search" placeholder="Search sofas, trees, serial lights, candles..." />
+        <select id="theme-filter">
+          <option value="all">✨ All Xmas Aesthetics</option>
+          <option value="minimal">🤍 Xmas Minimalism</option>
+          <option value="pastel">🌸 Xmas Pastels</option>
+          <option value="maximal">❤️ Xmas Maximalism</option>
+          <option value="vintage">🕯️ Vintage Classic</option>
+          <option value="outdoor">🌲 Yard & Balcony</option>
+        </select>
+        <select id="category-filter">
+          <option value="all">All Categories</option>
+          <option value="tree">Christmas Trees & Ornaments</option>
+          <option value="lights">Serial & Fairy Lights</option>
+          <option value="seating">Sofas, Beds & Chairs</option>
+          <option value="tables">Tables & Desks</option>
+          <option value="decor">Mantel, Village & Clutter</option>
+          <option value="rugs">Rugs & Textiles</option>
+        </select>
+        <button id="wishlist-filter-btn" class="filter-chip">💖 Wishlist</button>
+      </div>
+      <div class="cards-scroller" id="catalog-grid"></div>
+    </div>
+
+    <!-- Tab 2: Owned Inventory -->
+    <div class="dock-panel" id="tab-inventory">
+      <div class="cards-scroller" id="inventory-grid"></div>
+    </div>
+
+    <!-- Tab 3: Walls, Floors & Room Lighting -->
+    <div class="dock-panel" id="tab-surfaces">
+      <div class="surfaces-grid">
+        <div class="surface-box">
+          <h4>Target Room / Wall</h4>
+          <select id="surface-room-select">
+            <option value="living">Downstairs Living Room</option>
+            <option value="kitchen">Kitchen & Dining Area</option>
+            <option value="bedroom">Upstairs Loft Bedroom</option>
+            <option value="study">Upstairs Reading / Hobby Nook</option>
+            <option value="bathroom">Main Bathroom</option>
+          </select>
+          <label class="inline-label">Wall Paint Color: <input type="color" id="wall-color-picker" value="#f3eadf" /></label>
+          <div class="swatch-row" id="wallpaper-swatches">
+            <button class="swatch-btn" data-pattern="solid" style="background:#f3eadf">Warm Cream</button>
+            <button class="swatch-btn" data-pattern="blush" style="background:#ebd5d5">Dusty Rose</button>
+            <button class="swatch-btn" data-pattern="sage" style="background:#d5dfd4">Soft Sage</button>
+            <button class="swatch-btn" data-pattern="wainscot" style="background:#e8dfd1">Vintage Paneling</button>
+            <button class="swatch-btn" data-pattern="brick" style="background:#b97a67">Warm Brick</button>
+            <button class="swatch-btn" data-pattern="floral" style="background:#f4e8e6">Vintage Floral</button>
+          </div>
+        </div>
+
+        <div class="surface-box">
+          <h4>Room Flooring Style</h4>
+          <div class="swatch-row" id="floor-swatches">
+            <button class="swatch-btn" data-floor="oak">Honey Oak Planks</button>
+            <button class="swatch-btn" data-floor="herringbone">Vintage Herringbone</button>
+            <button class="swatch-btn" data-floor="walnut">Deep Walnut Wood</button>
+            <button class="swatch-btn" data-floor="checker">Cream & Sage Tile</button>
+            <button class="swatch-btn" data-floor="carpet">Plush Cream Carpet</button>
+          </div>
+        </div>
+
+        <div class="surface-box">
+          <h4>Room Warmth & Brightness (Always Soft, Never Harsh)</h4>
+          <label class="inline-label">Warmth Tone:
+            <input type="range" id="room-warmth-slider" min="0" max="100" value="75" />
+          </label>
+          <label class="inline-label">Soft Brightness:
+            <input type="range" id="room-bright-slider" min="0.3" max="1.4" step="0.05" value="0.95" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 4: Christmas & Yard Magic -->
+    <div class="dock-panel" id="tab-christmas">
+      <div class="surfaces-grid">
+        <div class="surface-box">
+          <h4>🎄 Front Yard & Trees</h4>
+          <p class="small-note">Click any yard tree in Decorate mode or use the quick buttons below to wrap warm serial lights around your yard trees!</p>
+          <div class="swatch-row">
+            <button id="toggle-yard-lights-btn" class="action-chip">✨ Toggle Yard Tree Serial Lights</button>
+            <button id="twinkle-mode-btn" class="action-chip">💫 Serial Lights: Gentle Twinkle</button>
+          </div>
+        </div>
+        <div class="surface-box">
+          <h4>🎅 Individual Tree Ornament Mode</h4>
+          <p class="small-note">Select an ornament color below, then click directly on any Christmas tree's branches to hang ornaments one by one!</p>
+          <div class="swatch-row" id="ornament-color-row">
+            <button class="orn-btn active" data-orn="#d94e4e" style="background:#d94e4e">Ruby</button>
+            <button class="orn-btn" data-orn="#e6b85c" style="background:#e6b85c">Warm Gold</button>
+            <button class="orn-btn" data-orn="#f2b5c4" style="background:#f2b5c4">Pastel Pink</button>
+            <button class="orn-btn" data-orn="#f7f4ef" style="background:#f7f4ef; color:#333">Pearl White</button>
+            <button class="orn-btn" data-orn="#8bb8a8" style="background:#8bb8a8">Frosted Mint</button>
+          </div>
+        </div>
+        <div class="surface-box">
+          <h4>📦 Holiday Decor Box</h4>
+          <p class="small-note">Pack away or unpack your placed Christmas decor anytime without losing positions.</p>
+          <div class="swatch-row">
+            <button id="pack-xmas-btn" class="action-chip">📦 Pack Away Xmas Decor</button>
+            <button id="unpack-xmas-btn" class="action-chip">🎄 Unpack Xmas Decor</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3D Boutique Mall Cart Overlay (Shown when in 3D Mall mode) -->
+  <div id="mall-hud" class="hud-element hidden">
+    <div class="mall-banner">
+      <h3>🛍️ Winter & Home Boutique Mall</h3>
+      <p>Walk the showrooms and click any display piece to add it to your shopping cart!</p>
+      <div class="mall-cart-summary">
+        <span>Cart: <strong id="mall-cart-count">0</strong> items (<strong id="mall-cart-total">$0</strong>)</span>
+        <button id="mall-checkout-btn" class="primary-btn">Checkout & Send Home</button>
+        <button id="return-home-btn" class="action-chip">🏡 Return to Loft</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D Item Preview Modal -->
+  <div id="preview-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="preview-title">Item Title</h3>
+        <button id="close-preview-btn" class="close-small">✕</button>
+      </div>
+      <div id="preview-3d-canvas"></div>
+      <p id="preview-desc" class="small-note"></p>
+      <div class="swatch-row" id="preview-swatches"></div>
+      <div class="modal-footer">
+        <span class="price-tag" id="preview-price">$120</span>
+        <button id="preview-wishlist-btn" class="action-chip">💖 Wishlist</button>
+        <button id="preview-ghost-btn" class="action-chip">👻 Ghost Preview in Room</button>
+        <button id="preview-buy-btn" class="primary-btn">Buy Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cozy Tasks Modal -->
+  <div id="tasks-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🎁 Cozy Tasks (Earn Extra Budget)</h3>
+        <button id="close-tasks-btn" class="close-small">✕</button>
+      </div>
+      <p class="small-note">Complete optional relaxing tasks—or toggle Unlimited Budget anytime in the top bar!</p>
+      <div id="tasks-list" class="tasks-list"></div>
+    </div>
+  </div>
+
+  <!-- Save / Load Slots Modal -->
+  <div id="save-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>💾 Save & Load Your Loft Designs</h3>
+        <button id="close-save-btn" class="close-small">✕</button>
+      </div>
+      <div id="save-slots-list" class="tasks-list"></div>
+      <div class="modal-footer">
+        <button id="export-json-btn" class="action-chip">⬇️ Export JSON Backup</button>
+        <label class="action-chip" style="cursor:pointer;">
+          ⬆️ Import JSON
+          <input type="file" id="import-json-input" accept=".json" hidden />
+        </label>
+        <button id="reset-apt-btn" class="action-chip danger">🔄 Reset Empty Loft</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Mode Exit Pill (Visible only when UI is hidden) -->
+  <button id="restore-ui-btn" class="hidden">👁️ Show UI (H)</button>
+
+  <!-- Subtle Bottom-Left Controls Hint -->
+  <div id="controls-toast" class="hud-element">
+    <strong>Explore:</strong> WASD / Arrows to walk • Drag mouse to look • Click floor to walk • Click lamps/doors/fireplace to interact
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
