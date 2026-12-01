@@ -127,8 +127,8 @@ const state = {
   mode: 'explore', // explore | decorate | mall | tour
   budget: 15000,
   unlimitedBudget: false,
-  inventory: [], // { uid, itemId, swatchIdx, label }
-  placedItems: [], // { uid, itemId, swatchIdx, x, y, z, rotY, scale, tiltX, isOn, ornaments: [] }
+  inventory: [],
+  placedItems: [],
   wishlist: [],
   mallCart: [],
   tasks: JSON.parse(JSON.stringify(COZY_TASKS)),
@@ -168,8 +168,7 @@ scene.background = new THREE.Color('#2b211b');
 scene.fog = new THREE.FogExp2('#2b211b', 0.014);
 
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 160);
-// Start outside in the front yard looking toward the warm lit entrance
-camera.position.set(0, 1.7, 15.5);
+camera.position.set(0, 1.72, 15.5);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -178,6 +177,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
+renderer.domElement.tabIndex = 0;
 container.appendChild(renderer.domElement);
 
 const orbitControls = new OrbitControls(camera, renderer.domElement);
@@ -187,7 +187,6 @@ orbitControls.maxPolarAngle = Math.PI * 0.495;
 orbitControls.target.set(0, 2.0, 2.0);
 orbitControls.enabled = false;
 
-// Groups for clean switching between Apartment & 3D Mall
 const homeWorldGroup = new THREE.Group();
 const mallWorldGroup = new THREE.Group();
 mallWorldGroup.visible = false;
@@ -274,7 +273,6 @@ sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
-// Soft warm interior room lights (no harsh white)
 const roomLights = {
   living: new THREE.PointLight('#ffca85', 1.4, 16, 1.5),
   kitchen: new THREE.PointLight('#ffd49e', 1.1, 12, 1.5),
@@ -290,18 +288,19 @@ roomLights.entrance.position.set(0, 2.5, 6.8);
 Object.values(roomLights).forEach(l => homeWorldGroup.add(l));
 
 // ==========================================
-// 6. BUILD FRONT YARD (WHITE FLOWERS + LIGHTABLE TREES)
+// 6. BUILD FRONT YARD (NO OVERLAP WITH HOUSE FLOOR)
 // ==========================================
 const yardTreeSerialBulbs = [];
 const yardTreeLights = [];
 
 function buildFrontYard() {
-  // Lush soft grass lawn
+  // Lawn starts at z = 6.0 (outside the front wall) and extends forward to z = 22
+  // Top surface sits at y = -0.02 so it NEVER flickers with interior floors at y = +0.02
   const lawn = new THREE.Mesh(
-    new THREE.BoxGeometry(34, 0.3, 24),
+    new THREE.BoxGeometry(34, 0.3, 16),
     new THREE.MeshStandardMaterial({ color: '#4c6b49', roughness: 0.9 })
   );
-  lawn.position.set(0, -0.15, 10);
+  lawn.position.set(0, -0.17, 14.0);
   lawn.receiveShadow = true;
   homeWorldGroup.add(lawn);
 
@@ -310,7 +309,7 @@ function buildFrontYard() {
     new THREE.BoxGeometry(2.6, 0.05, 11.5),
     new THREE.MeshStandardMaterial({ color: '#cbbba8', roughness: 0.85 })
   );
-  path.position.set(0, 0.02, 11.5);
+  path.position.set(0, 0.01, 11.75);
   path.receiveShadow = true;
   homeWorldGroup.add(path);
 
@@ -320,28 +319,27 @@ function buildFrontYard() {
   const flowerCenterMat = new THREE.MeshStandardMaterial({ color: '#f2c86b', roughness: 0.6 });
 
   const flowerCoords = [];
-  for (let z = 6.5; z <= 16.5; z += 0.85) {
+  for (let z = 6.6; z <= 16.5; z += 0.85) {
     flowerCoords.push([-1.75, z], [1.75, z], [-2.35, z + 0.3], [2.35, z + 0.3]);
   }
-  // Extra white flower clusters near porch and yard trees
   flowerCoords.push([-4.2, 7.2], [-4.8, 7.6], [4.2, 7.2], [4.8, 7.6], [-5.5, 11.2], [5.5, 11.2]);
 
   flowerCoords.forEach(([fx, fz]) => {
     const bush = new THREE.Group();
     const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 1), flowerLeafMat);
     foliage.scale.set(1.2, 0.65, 1.2);
-    foliage.position.y = 0.16;
+    foliage.position.y = 0.14;
     bush.add(foliage);
 
     for (let b = 0; b < 5; b++) {
       const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), whitePetalMat);
-      bloom.position.set((Math.random() - 0.5) * 0.42, 0.28 + Math.random() * 0.1, (Math.random() - 0.5) * 0.42);
+      bloom.position.set((Math.random() - 0.5) * 0.42, 0.26 + Math.random() * 0.1, (Math.random() - 0.5) * 0.42);
       const center = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), flowerCenterMat);
       center.position.y = 0.06;
       bloom.add(center);
       bush.add(bloom);
     }
-    bush.position.set(fx, 0, fz);
+    bush.position.set(fx, -0.02, fz);
     homeWorldGroup.add(bush);
   });
 
@@ -358,7 +356,7 @@ function buildFrontYard() {
 
   treePositions.forEach((tp) => {
     const treeGrp = new THREE.Group();
-    treeGrp.position.set(tp.x, 0, tp.z);
+    treeGrp.position.set(tp.x, -0.02, tp.z);
     treeGrp.scale.setScalar(tp.scale);
     treeGrp.userData = { isYardTree: true };
 
@@ -379,7 +377,6 @@ function buildFrontYard() {
       treeGrp.add(cone);
     });
 
-    // Spiral Serial Lights wrapped around each Yard Tree
     const bulbMat = new THREE.MeshStandardMaterial({
       color: '#ffcf87',
       emissive: '#ffaa44',
@@ -432,27 +429,27 @@ let fireplaceFlames = [];
 const interactiveSceneObjects = [];
 
 function buildDuplexLoft() {
-  // Main Downstairs Slab (Width 12m: x -6 to +6, Depth 11m: z -5 to +6)
+  // Interior Downstairs Floors raised cleanly to y = +0.02 (center y = -0.08, height = 0.2)
   const downFloorMat = new THREE.MeshStandardMaterial({ map: makeCanvasTexture('oak', '#c79b6e'), roughness: 0.72 });
   const livingFloor = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.2, 11), downFloorMat);
-  livingFloor.position.set(-2.2, -0.1, 0.5);
+  livingFloor.position.set(-2.2, -0.08, 0.5);
   livingFloor.receiveShadow = true;
   homeWorldGroup.add(livingFloor);
   roomMeshes.livingFloor = livingFloor;
 
   const kitchenFloorMat = new THREE.MeshStandardMaterial({ map: makeCanvasTexture('checker', '#ede5da'), roughness: 0.65 });
   const kitchenFloor = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, 11), kitchenFloorMat);
-  kitchenFloor.position.set(3.8, -0.1, 0.5);
+  kitchenFloor.position.set(3.8, -0.08, 0.5);
   kitchenFloor.receiveShadow = true;
   homeWorldGroup.add(kitchenFloor);
   roomMeshes.kitchenFloor = kitchenFloor;
 
-  // Outdoor Balcony off the Left Living Room Wall (x: -8.6 to -6)
+  // Outdoor Balcony off the Left Living Room Wall
   const balconyDeck = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.2, 6.2),
     new THREE.MeshStandardMaterial({ map: makeCanvasTexture('walnut', '#7a543a'), roughness: 0.8 })
   );
-  balconyDeck.position.set(-7.3, -0.05, 0.5);
+  balconyDeck.position.set(-7.3, -0.06, 0.5);
   balconyDeck.receiveShadow = true;
   homeWorldGroup.add(balconyDeck);
 
@@ -467,7 +464,6 @@ function buildDuplexLoft() {
     homeWorldGroup.add(spindle);
   }
 
-  // Helper to create walls
   function addWall(w, h, d, x, y, z, targetList, color = '#f3eadf') {
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -479,7 +475,6 @@ function buildDuplexLoft() {
     return mesh;
   }
 
-  // Exterior Shell Walls (Double-height 6.6m)
   // Back Wall (z = -5)
   addWall(7.6, 6.6, 0.25, -2.2, 3.3, -5.0, roomMeshes.livingWalls);
   addWall(4.4, 6.6, 0.25, 3.8, 3.3, -5.0, roomMeshes.kitchenWalls, '#ece3d5');
@@ -497,23 +492,23 @@ function buildDuplexLoft() {
     new THREE.BoxGeometry(0.85, 0.55, 4.4),
     new THREE.MeshStandardMaterial({ color: '#e8dfd1', roughness: 0.75 })
   );
-  windowSeatBase.position.set(-5.6, 0.275, 0.5);
+  windowSeatBase.position.set(-5.6, 0.295, 0.5);
   homeWorldGroup.add(windowSeatBase);
   const windowCushion = new THREE.Mesh(
     new THREE.BoxGeometry(0.82, 0.14, 4.35),
     new THREE.MeshStandardMaterial({ color: '#dfb8be', roughness: 0.9 })
   );
-  windowCushion.position.set(-5.6, 0.62, 0.5);
+  windowCushion.position.set(-5.6, 0.64, 0.5);
   homeWorldGroup.add(windowCushion);
 
-  // Front Wall (z = +6) flanking the Front Entrance Door (x: -0.7 to +0.7)
+  // Front Wall (z = +6) flanking the Front Entrance Door
   addWall(5.3, 6.6, 0.25, -3.35, 3.3, 6.0, roomMeshes.livingWalls);
   addWall(5.3, 6.6, 0.25, 3.35, 3.3, 6.0, roomMeshes.kitchenWalls, '#ece3d5');
   addWall(1.4, 4.2, 0.25, 0, 4.5, 6.0, roomMeshes.livingWalls);
 
   // Interactive Vintage Wooden Front Door
   frontDoorPivot = new THREE.Group();
-  frontDoorPivot.position.set(-0.68, 0, 6.0);
+  frontDoorPivot.position.set(-0.68, 0.02, 6.0);
   const doorMesh = new THREE.Mesh(
     new THREE.BoxGeometry(1.36, 2.38, 0.1),
     new THREE.MeshStandardMaterial({ color: '#7a4b32', roughness: 0.65 })
@@ -530,14 +525,12 @@ function buildDuplexLoft() {
   homeWorldGroup.add(frontDoorPivot);
 
   // Toggleable Interior Kitchen Partition Wall
-  kitchenPartitionWall = addWall(0.18, 3.3, 5.8, 1.6, 1.65, -2.0, roomMeshes.kitchenWalls, '#ece3d5');
+  kitchenPartitionWall = addWall(0.18, 3.3, 5.8, 1.6, 1.67, -2.0, roomMeshes.kitchenWalls, '#ece3d5');
   kitchenPartitionWall.visible = state.kitchenWallClosed;
 
-  // ==========================================
-  // ORNATE VINTAGE MANTEL FIREPLACE (Living Room)
-  // ==========================================
+  // Ornate Vintage Mantel Fireplace
   const fpGroup = new THREE.Group();
-  fpGroup.position.set(-2.5, 0, -4.55);
+  fpGroup.position.set(-2.5, 0.02, -4.55);
 
   const mantelMat = new THREE.MeshStandardMaterial({ color: '#f2ebe1', roughness: 0.6 });
   const brickBackMat = new THREE.MeshStandardMaterial({ map: makeCanvasTexture('brick', '#9e5c49'), roughness: 0.85 });
@@ -557,7 +550,6 @@ function buildDuplexLoft() {
 
   fpGroup.add(hearth, leftPillar, rightPillar, mantelShelf, firebox, chimneyBreast);
 
-  // Animated Crackling Flames & Warm Light
   const flameColors = ['#ff9436', '#ffbe55', '#ff6f2c'];
   for (let f = 0; f < 5; f++) {
     const flame = new THREE.Mesh(
@@ -578,23 +570,18 @@ function buildDuplexLoft() {
   interactiveSceneObjects.push(firebox);
   homeWorldGroup.add(fpGroup);
 
-  // ==========================================
-  // BUILT-IN WOOD & TILE KITCHEN COUNTERS
-  // ==========================================
+  // Built-in Wood & Tile Kitchen Counters
   const cabMat = new THREE.MeshStandardMaterial({ color: '#7d9483', roughness: 0.7 });
   const counterTopMat = new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.4 });
   const counterBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 0.75), cabMat);
-  counterBase.position.set(3.9, 0.45, -4.5);
+  counterBase.position.set(3.9, 0.47, -4.5);
   const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.08, 0.82), counterTopMat);
-  counterTop.position.set(3.9, 0.94, -4.5);
+  counterTop.position.set(3.9, 0.96, -4.5);
   const upperCab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.85, 0.42), cabMat);
-  upperCab.position.set(3.9, 2.35, -4.68);
+  upperCab.position.set(3.9, 2.37, -4.68);
   homeWorldGroup.add(counterBase, counterTop, upperCab);
 
-  // ==========================================
-  // UPSTAIRS MEZZANINE LOFT & SPINDLE STAIRCASE
-  // ==========================================
-  // Mezzanine Floor (Back half of upstairs: z from -5 to +0.6, y = 3.4)
+  // Upstairs Mezzanine Loft & Spindle Staircase
   const mezzBedFloor = new THREE.Mesh(
     new THREE.BoxGeometry(7.2, 0.24, 5.6),
     new THREE.MeshStandardMaterial({ map: makeCanvasTexture('herringbone', '#cfa378'), roughness: 0.7 })
@@ -613,7 +600,6 @@ function buildDuplexLoft() {
   homeWorldGroup.add(mezzStudyFloor);
   roomMeshes.studyFloor = mezzStudyFloor;
 
-  // Mezzanine Loft Railing overlooking Double-Height Living Room
   const woodRailMat = new THREE.MeshStandardMaterial({ color: '#7d4f33', roughness: 0.6 });
   const mezzTopRail = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.1, 0.12), woodRailMat);
   mezzTopRail.position.set(-1.1, 4.45, 0.55);
@@ -624,7 +610,6 @@ function buildDuplexLoft() {
     homeWorldGroup.add(baluster);
   }
 
-  // Spindle Wooden Staircase along the Right Side (x = 5.1, climbing from z = 4.6 up to z = 0.4)
   const numSteps = 14;
   for (let s = 0; s < numSteps; s++) {
     const step = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.34), woodRailMat);
@@ -636,7 +621,6 @@ function buildDuplexLoft() {
     homeWorldGroup.add(step);
   }
 
-  // Ceiling Roof
   const ceiling = new THREE.Mesh(
     new THREE.BoxGeometry(12.4, 0.25, 11.4),
     new THREE.MeshStandardMaterial({ color: '#f7f1e8', roughness: 0.9 })
@@ -646,7 +630,7 @@ function buildDuplexLoft() {
 }
 
 // ==========================================
-// 8. EXTERIOR BACKDROP (VINTAGE STREET / PINE FOREST) & WEATHER
+// 8. EXTERIOR BACKDROP & WEATHER
 // ==========================================
 const exteriorGroup = new THREE.Group();
 homeWorldGroup.add(exteriorGroup);
@@ -666,7 +650,6 @@ function buildExteriorScenery() {
       bldg.position.set(i * 8.2, h / 2, -16);
       exteriorGroup.add(bldg);
 
-      // Warm glowing neighbor windows
       const winMat = new THREE.MeshBasicMaterial({ color: '#ffd08a' });
       for (let wy = 2; wy < h - 1.5; wy += 2.4) {
         const win = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.4), winMat);
@@ -675,7 +658,6 @@ function buildExteriorScenery() {
       }
     }
   } else {
-    // Peaceful Snowy Pine Forest
     const snowHill = new THREE.Mesh(
       new THREE.CylinderGeometry(28, 32, 4, 24),
       new THREE.MeshStandardMaterial({ color: '#eceae6', roughness: 0.9 })
@@ -692,7 +674,6 @@ function buildExteriorScenery() {
   }
 }
 
-// Weather Particle System (Gentle Snow / Soft Rain)
 const weatherCount = 700;
 const weatherGeo = new THREE.BufferGeometry();
 const weatherPos = new Float32Array(weatherCount * 3);
@@ -733,7 +714,6 @@ function createItemMesh(itemId, swatchColor = '#ffffff') {
       group.add(cone);
     });
 
-    // Warm Golden Star Topper
     const star = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.18, 0),
       new THREE.MeshStandardMaterial({ color: '#ffe082', emissive: '#ffbe44', emissiveIntensity: 1.4 })
@@ -741,7 +721,6 @@ function createItemMesh(itemId, swatchColor = '#ffffff') {
     star.position.y = 3.25;
     group.add(star);
 
-    // Built-in Fairy Lights on Tree
     for (let i = 0; i < 20; i++) {
       const f = i / 20;
       const ang = f * Math.PI * 5;
@@ -841,7 +820,7 @@ function createItemMesh(itemId, swatchColor = '#ffffff') {
     group.add(base, shade);
   } else if (itemId === 'rug_plush') {
     const rug = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 1.8), mainMat);
-    rug.position.y = 0.015;
+    rug.position.y = 0.02;
     group.add(rug);
   } else if (itemId === 'vintage_tv') {
     const casing = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.16), mainMat);
@@ -854,7 +833,6 @@ function createItemMesh(itemId, swatchColor = '#ffffff') {
     screen.userData.isTvScreen = true;
     group.add(casing, screen);
   } else {
-    // Cozy decorative cluster fallback (candles, village, stockings, planter)
     const deco = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.36, 12), mainMat);
     deco.position.y = 0.18;
     const glow = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), warmBulbMat);
@@ -896,7 +874,6 @@ function buildBoutiqueMall() {
   backWall.position.set(0, 3, -9);
   mallWorldGroup.add(backWall);
 
-  // Create 4 Themed Boutique Showrooms in the Mall
   const booths = [
     { title: 'Xmas Minimalism', x: -7.5, color: '#e8e2d8', items: ['tree_mini', 'armchair_cozy', 'dining_set'] },
     { title: 'Xmas Pastels', x: -2.5, color: '#efd6dc', items: ['tree_pastel', 'candles_cluster', 'gift_boxes'] },
@@ -1039,9 +1016,8 @@ function placeFromInventory(invIndex) {
   const swatchColor = meta.swatches[entry.swatchIdx]?.color || '#ffffff';
 
   const mesh = createItemMesh(entry.itemId, swatchColor);
-  // Place neatly in front of camera focus
   const target = orbitControls.target;
-  mesh.position.set(target.x, target.y > 2.8 ? 3.52 : 0, target.z);
+  mesh.position.set(target.x, target.y > 2.8 ? 3.52 : 0.02, target.z);
   mesh.userData.placedData = {
     uid: entry.uid,
     itemId: entry.itemId,
@@ -1129,7 +1105,7 @@ document.getElementById('preview-ghost-btn').onclick = () => {
       c.material.opacity = 0.52;
     }
   });
-  ghostPreviewObj.position.set(orbitControls.target.x, 0, orbitControls.target.z);
+  ghostPreviewObj.position.set(orbitControls.target.x, 0.02, orbitControls.target.z);
   placedObjectsGroup.add(ghostPreviewObj);
   previewModal.classList.add('hidden');
 };
@@ -1229,11 +1205,11 @@ const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 let walkTargetPos = null;
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  renderer.domElement.focus();
   pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  // 1. 3D Mall Mode: Clicking display items adds to cart
   if (state.mode === 'mall') {
     const hits = raycaster.intersectObjects(mallDisplays, true);
     if (hits.length > 0) {
@@ -1247,7 +1223,6 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  // 2. Ghost Preview Placement
   if (ghostPreviewObj && ghostItemData) {
     if (buyItem(ghostItemData.item, ghostItemData.swatchIdx, false)) {
       const entry = state.inventory.pop();
@@ -1265,12 +1240,10 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  // 3. Decorate Mode: Select, Drag, or Hang Individual Ornaments on Tree Branches
   if (state.mode === 'decorate') {
     const hits = raycaster.intersectObjects(placedObjectsGroup.children, true);
     if (hits.length > 0) {
       const hit = hits[0];
-      // Check if user clicked a Christmas tree branch to hang an individual ornament!
       if (hit.object.userData.isTreeBranch) {
         const orn = new THREE.Mesh(
           new THREE.SphereGeometry(0.065, 12, 12),
@@ -1293,7 +1266,6 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     }
   }
 
-  // 4. Explore Mode: Interact with Doors, Fireplace, Lights, or Click-to-Walk
   if (state.mode === 'explore') {
     const interactHits = raycaster.intersectObjects([...interactiveSceneObjects, ...placedObjectsGroup.children], true);
     if (interactHits.length > 0) {
@@ -1322,7 +1294,6 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       }
     }
 
-    // Click-to-walk on ground/floors
     const floorHits = raycaster.intersectObjects(homeWorldGroup.children, true);
     if (floorHits.length > 0 && floorHits[0].face.normal.y > 0.8) {
       walkTargetPos = floorHits[0].point.clone();
@@ -1335,7 +1306,6 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  // Move Ghost Preview across floors & tabletops
   if (ghostPreviewObj) {
     const hits = raycaster.intersectObjects(homeWorldGroup.children, true);
     if (hits.length > 0) {
@@ -1343,13 +1313,11 @@ renderer.domElement.addEventListener('pointermove', (e) => {
     }
   }
 
-  // Drag Selected Object smoothly across surfaces
   if (isDraggingObject && selectedPlacedObj) {
     const targetPt = new THREE.Vector3();
     if (raycaster.ray.intersectPlane(dragPlane, targetPt)) {
       selectedPlacedObj.position.x = THREE.MathUtils.clamp(targetPt.x, -8.2, 5.6);
       selectedPlacedObj.position.z = THREE.MathUtils.clamp(targetPt.z, -4.6, 16.5);
-      // Smart surface height check (tabletops / window seat)
       const downRay = new THREE.Raycaster(new THREE.Vector3(selectedPlacedObj.position.x, 2.5, selectedPlacedObj.position.z), new THREE.Vector3(0, -1, 0));
       const surfHits = downRay.intersectObjects(placedObjectsGroup.children.filter(c => c !== selectedPlacedObj), true);
       if (surfHits.length > 0 && surfHits[0].point.y < 1.3) {
@@ -1376,13 +1344,15 @@ let pitch = 0;
 let isMouseLooking = false;
 
 window.addEventListener('keydown', (e) => {
-  if (document.activeElement.tagName === 'INPUT') return;
+  if (document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') return;
+
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+  }
   keysPressed[e.key.toLowerCase()] = true;
 
-  // H key toggles clean Photo / Screen-Recording Mode
   if (e.key.toLowerCase() === 'h') togglePhotoMode();
 
-  // Arrow keys micro-nudge selected item in Decorate mode
   if (state.mode === 'decorate' && selectedPlacedObj) {
     const step = 0.05;
     if (e.key === 'ArrowUp') selectedPlacedObj.position.z -= step;
@@ -1421,7 +1391,6 @@ function updateFirstPersonMovement(dt) {
 
   if (moved) walkTargetPos = null;
 
-  // Click-to-walk interpolation
   if (walkTargetPos) {
     const dx = walkTargetPos.x - camera.position.x;
     const dz = walkTargetPos.z - camera.position.z;
@@ -1434,24 +1403,20 @@ function updateFirstPersonMovement(dt) {
     }
   }
 
-  // Automatic Stair Climbing & Mezzanine Floor Height Detection
   if (state.mode === 'explore' && !state.noclip) {
     const cx = camera.position.x;
     const cz = camera.position.z;
     let targetEyeY = 1.72;
 
-    // On staircase zone (x between 4.4 and 5.8, z between 0.3 and 4.7)
     if (cx > 4.3 && cx < 5.9 && cz > 0.2 && cz < 4.8) {
       const climbProgress = THREE.MathUtils.clamp((4.7 - cz) / 4.4, 0, 1);
       targetEyeY = 1.72 + climbProgress * 3.45;
     } else if (cz <= 0.5 && camera.position.y > 3.2) {
-      // Upstairs Mezzanine Floor
       targetEyeY = 5.15;
     }
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetEyeY, 0.18);
   }
 
-  // Update Current Room Badge
   updateRoomLabel();
 
   const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
@@ -1474,7 +1439,7 @@ function updateRoomLabel() {
 // 16. MODE SWITCHING, CUSTOMIZATION & ATMOSPHERE
 // ==========================================
 document.querySelectorAll('.mode-btn').forEach(btn => {
-  btn.onclick = () => switchMode(btn.dataset.mode);
+  btn.onclick = () => { btn.blur(); switchMode(btn.dataset.mode); };
 });
 
 function switchMode(newMode) {
@@ -1515,7 +1480,6 @@ function switchMode(newMode) {
   }
 }
 
-// Dock Tabs & Minimize
 document.querySelectorAll('.dock-tab').forEach(tab => {
   tab.onclick = () => {
     document.querySelectorAll('.dock-tab').forEach(t => t.classList.remove('active'));
@@ -1530,7 +1494,6 @@ document.getElementById('collapse-dock-btn').onclick = (e) => {
   e.target.textContent = dock.classList.contains('minimized') ? '▲' : '▼';
 };
 
-// Wall Paint, Wallpaper & Flooring Customization
 document.getElementById('wall-color-picker').oninput = (e) => applyRoomSurface({ wallColor: e.target.value });
 document.querySelectorAll('#wallpaper-swatches .swatch-btn').forEach(btn => {
   btn.onclick = () => applyRoomSurface({ pattern: btn.dataset.pattern, wallColor: btn.style.backgroundColor });
@@ -1567,7 +1530,6 @@ function applyRoomSurface(updates) {
   autoSave();
 }
 
-// Christmas & Yard Serial Light Controls
 document.getElementById('toggle-yard-lights-btn').onclick = () => {
   state.yardLightsOn = !state.yardLightsOn;
   yardTreeLights.forEach(l => l.visible = state.yardLightsOn);
@@ -1597,8 +1559,8 @@ document.getElementById('unpack-xmas-btn').onclick = () => {
   placedObjectsGroup.children.forEach(obj => { obj.visible = true; });
 };
 
-// Time of Day, Weather & Exterior Switchers
 document.getElementById('time-select').onchange = (e) => {
+  e.target.blur();
   state.timeOfDay = e.target.value;
   const palettes = {
     morning: { bg: '#c9d9e6', sun: '#ffe8c2', int: 1.35 },
@@ -1613,30 +1575,34 @@ document.getElementById('time-select').onchange = (e) => {
   sunLight.intensity = p.int;
 };
 document.getElementById('weather-select').onchange = (e) => {
+  e.target.blur();
   state.weather = e.target.value;
   weatherParticles.visible = state.weather !== 'clear';
   weatherMat.color.set(state.weather === 'rain' ? '#b8d0e8' : '#fffaf2');
 };
 document.getElementById('exterior-select').onchange = (e) => {
+  e.target.blur();
   state.exterior = e.target.value;
   buildExteriorScenery();
 };
 
 document.getElementById('noclip-btn').onclick = (e) => {
+  e.target.blur();
   state.noclip = !state.noclip;
   e.target.textContent = state.noclip ? '🕊️ Fly: On' : '🕊️ Fly: Off';
   e.target.classList.toggle('active', state.noclip);
 };
 document.getElementById('kitchen-wall-btn').onclick = (e) => {
+  e.target.blur();
   state.kitchenWallClosed = !state.kitchenWallClosed;
   kitchenPartitionWall.visible = state.kitchenWallClosed;
   e.target.textContent = state.kitchenWallClosed ? '🧱 Kitchen Wall: Closed' : '🧱 Kitchen Wall: Open';
 };
 
-// Cozy Web Audio Ambient Generator (Crackling Fire + Gentle Music Box)
 let audioCtx = null;
 let audioInterval = null;
 document.getElementById('audio-btn').onclick = (e) => {
+  e.target.blur();
   state.audioOn = !state.audioOn;
   e.target.textContent = state.audioOn ? '🎵 Audio: On' : '🎵 Audio: Off';
   e.target.classList.toggle('active', state.audioOn);
@@ -1663,7 +1629,6 @@ document.getElementById('audio-btn').onclick = (e) => {
   }
 };
 
-// Mall Cart Checkout
 function updateMallCartUI() {
   document.getElementById('mall-cart-count').textContent = state.mallCart.length;
   const total = state.mallCart.reduce((s, i) => s + i.price, 0);
@@ -1683,8 +1648,8 @@ document.getElementById('mall-checkout-btn').onclick = () => {
 };
 document.getElementById('return-home-btn').onclick = () => switchMode('explore');
 
-// Unlimited Budget, Tasks, Save Slots & Photo Mode
 unlimitedToggle.onclick = () => {
+  unlimitedToggle.blur();
   state.unlimitedBudget = !state.unlimitedBudget;
   updateBudgetUI();
 };
@@ -1702,7 +1667,6 @@ function renderTasksList() {
 document.getElementById('tasks-btn').onclick = () => { renderTasksList(); document.getElementById('tasks-modal').classList.remove('hidden'); };
 document.getElementById('close-tasks-btn').onclick = () => document.getElementById('tasks-modal').classList.add('hidden');
 
-// Multi-Slot Saving & JSON Export
 function serializeWorld() {
   const placed = placedObjectsGroup.children
     .filter(c => c.userData.placedData)
@@ -1788,7 +1752,6 @@ document.getElementById('reset-apt-btn').onclick = () => {
   }
 };
 
-// Clean Photo / Screen Recording Hide-UI Mode
 function togglePhotoMode() {
   const isHidden = document.getElementById('top-hud').classList.toggle('hidden');
   document.getElementById('env-strip').classList.toggle('hidden', isHidden);
@@ -1805,7 +1768,6 @@ function togglePhotoMode() {
 document.getElementById('photo-mode-btn').onclick = togglePhotoMode;
 document.getElementById('restore-ui-btn').onclick = togglePhotoMode;
 
-// Filter Listeners
 ['catalog-search', 'theme-filter', 'category-filter'].forEach(id => {
   document.getElementById(id).oninput = renderCatalog;
 });
@@ -1824,14 +1786,12 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
   const elapsed = clock.getElapsedTime();
 
-  // Twinkle Yard Tree Serial Lights gently
   if (state.yardLightsOn && state.twinkleMode) {
     yardTreeSerialBulbs.forEach(b => {
       b.material.emissiveIntensity = 1.35 + Math.sin(elapsed * 2.8 + b.userData.phase) * 0.55;
     });
   }
 
-  // Flicker Fireplace Flames & Warm Light
   if (fireplaceFlameLight && fireplaceFlameLight.visible) {
     fireplaceFlameLight.intensity = 1.45 + Math.sin(elapsed * 9) * 0.22;
     fireplaceFlames.forEach(f => {
@@ -1839,7 +1799,6 @@ function animate() {
     });
   }
 
-  // Gentle Falling Snow or Rain Outside
   if (weatherParticles.visible) {
     const pos = weatherGeo.attributes.position.array;
     const fallSpeed = state.weather === 'rain' ? 7.5 : 1.1;
@@ -1851,7 +1810,6 @@ function animate() {
     weatherGeo.attributes.position.needsUpdate = true;
   }
 
-  // Cinematic Tour Smooth Camera Glide
   if (state.mode === 'tour') {
     const angle = elapsed * 0.18;
     camera.position.set(Math.sin(angle) * 6.5, 2.6 + Math.sin(elapsed * 0.4) * 0.6, 5.5 + Math.cos(angle) * 6.5);
@@ -1862,7 +1820,6 @@ function animate() {
     updateFirstPersonMovement(dt);
   }
 
-  // Rotate 3D Item Preview if open
   if (!previewModal.classList.contains('hidden') && pMesh) {
     pMesh.rotation.y += dt * 0.9;
     pRenderer.render(pScene, pCamera);
@@ -1877,7 +1834,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Boot Up World
 buildFrontYard();
 buildDuplexLoft();
 buildExteriorScenery();
